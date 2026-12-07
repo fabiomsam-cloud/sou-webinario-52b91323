@@ -139,6 +139,13 @@
     <button data-tab="equipe">🧑‍💼 Equipe</button>
   </nav>
   <main>
+    <div id="aviso-pagina" class="hide" style="border:1px solid var(--gold);background:rgba(251,191,36,.08);border-radius:12px;padding:14px 16px;margin-bottom:14px;line-height:1.5">
+      <b style="color:var(--gold)">📝 Isto é uma PÁGINA DE INSCRIÇÃO, não é um webinário.</b><br>
+      Aqui só ficam guardados os cadastros de <b id="aviso-pagina-url"></b> (anúncio → página → grupo do WhatsApp). Não tem aula nem sala.
+      Se ela for fechada, a página continua abrindo, mas ninguém consegue se inscrever, mesmo com anúncio rodando. Por isso aqui não existe Arquivar nem Pausar.
+      <div id="aviso-pagina-fechada" class="hide" style="margin-top:10px"><b style="color:var(--red)">🔴 Esta página está FECHADA: quem preenche recebe erro.</b>
+        <button class="btn" id="btn-reabrir" style="margin-left:8px">Reabrir inscrições</button></div>
+    </div>
 
     <!-- ===== CONFIG + CHECKLIST ===== -->
     <section id="tab-config">
@@ -522,14 +529,24 @@ async function boot() {
 }
 
 // ---------- webinars ----------
+// Página de inscrição = item de slug "live-…": é só a caixa de cadastros de revolucaodoestudo.com.br/live-…/
+// (anúncio → página → grupo). Fechada (pausado/arquivado), o cadastro da página dá erro.
+const ehPagina = w => /^live-/.test((w && w.slug) || "");
+const paginaAberta = w => !["pausado", "arquivado"].includes(w.status);
+const paginaUrl = w => "https://revolucaodoestudo.com.br/" + w.slug + "/";
 async function carregarWebinars(keep) {
   const { data } = await sb.from("webinars").select("*").order("created_at");
   webinars = data || [];
   const sel = $("sel-webinar");
   // arquivados vão para um grupo separado no fim do seletor (consultáveis, fora do dia a dia)
   const opt = w => `<option value="${w.id}">${w.name} (${w.status})</option>`;
-  const ativos = webinars.filter(w => w.status !== "arquivado"), arq = webinars.filter(w => w.status === "arquivado");
-  sel.innerHTML = ativos.map(opt).join("") + (arq.length ? `<optgroup label="🗄️ Arquivados">${arq.map(opt).join("")}</optgroup>` : "");
+  // páginas de inscrição (live-*) ficam num grupo próprio: não são webinários e não podem ser arquivadas por aqui (07/12/2026)
+  const optPag = w => `<option value="${w.id}">${paginaAberta(w) ? "🟢" : "🔴"} ${paginaUrl(w).replace("https://", "")} · ${paginaAberta(w) ? "recebendo cadastros" : "FECHADA"}</option>`;
+  const pags = webinars.filter(ehPagina), webs = webinars.filter(w => !ehPagina(w));
+  const ativos = webs.filter(w => w.status !== "arquivado"), arq = webs.filter(w => w.status === "arquivado");
+  sel.innerHTML = ativos.map(opt).join("")
+    + (pags.length ? `<optgroup label="📝 Páginas de inscrição (não são webinários)">${pags.map(optPag).join("")}</optgroup>` : "")
+    + (arq.length ? `<optgroup label="🗄️ Arquivados">${arq.map(opt).join("")}</optgroup>` : "");
   if (keep) sel.value = keep;
   selecionar(sel.value || (ativos[0] || webinars[0] || {}).id);
 }
@@ -560,14 +577,19 @@ async function selecionar(id) {
   vturbDetect();
   $("f-qualification").value = JSON.stringify(W.qualification || [], null, 2);
   $("f-espera_mensagens").value = Array.isArray(W.espera_mensagens) ? W.espera_mensagens.join("\n") : "";
-  $("f-status-pill").textContent = W.status; $("f-status-pill").className = "pill " + W.status;
-  $("btn-pausar").classList.toggle("hide", W.status !== "publicado");
-  $("btn-arquivar").classList.toggle("hide", W.status === "arquivado");
-  $("btn-desarquivar").classList.toggle("hide", W.status !== "arquivado");
-  $("btn-publicar").classList.toggle("hide", W.status === "arquivado");
-  $("lk-cad").textContent = PAGE_BASE + "?w=" + W.slug;
-  $("lk-ponte").textContent = PAGE_BASE + "ponte/?w=" + W.slug;
-  $("lk-replay").textContent = PAGE_BASE + "sala/?w=" + W.slug + "&pub=1";
+  const pag = ehPagina(W);
+  $("f-status-pill").textContent = pag ? (paginaAberta(W) ? "recebendo cadastros" : "fechada") : W.status;
+  $("f-status-pill").className = "pill " + (pag ? (paginaAberta(W) ? "publicado" : "pausado") : W.status);
+  $("btn-pausar").classList.toggle("hide", pag || W.status !== "publicado");
+  $("btn-arquivar").classList.toggle("hide", pag || W.status === "arquivado");
+  $("btn-desarquivar").classList.toggle("hide", pag || W.status !== "arquivado");
+  $("btn-publicar").classList.toggle("hide", pag || W.status === "arquivado");
+  $("aviso-pagina").classList.toggle("hide", !pag);
+  $("aviso-pagina-fechada").classList.toggle("hide", !(pag && !paginaAberta(W)));
+  if (pag) $("aviso-pagina-url").textContent = paginaUrl(W).replace("https://", "");
+  $("lk-cad").textContent = pag ? paginaUrl(W) : PAGE_BASE + "?w=" + W.slug;
+  $("lk-ponte").textContent = pag ? "não se aplica (página de inscrição)" : PAGE_BASE + "ponte/?w=" + W.slug;
+  $("lk-replay").textContent = pag ? "não se aplica (página de inscrição)" : PAGE_BASE + "sala/?w=" + W.slug + "&pub=1";
   const { count } = await sb.from("chat_fake").select("id", { count: "exact", head: true }).eq("webinar_id", W.id);
   chatCount = count || 0;
   $("chat-atual").textContent = chatCount ? chatCount + " mensagens carregadas — o roteiro completo está na caixa abaixo (edite e clique Substituir)." : "Nenhuma mensagem carregada ainda.";
@@ -645,12 +667,20 @@ $("btn-salvar").onclick = async () => {
   await carregarWebinars(W.id);
 };
 
+$("btn-reabrir").onclick = async () => {
+  if (!ehPagina(W)) return;
+  const { error } = await sb.from("webinars").update({ status: "rascunho", archived_at: null }).eq("id", W.id);
+  if (error) { alert("Erro: " + error.message); return; }
+  toast("Inscrições reabertas"); carregarWebinars(W.id);
+};
 $("btn-publicar").onclick = async () => {
+  if (ehPagina(W)) return;
   if (!confirm("Publicar este webinário? Ele passa a aceitar cadastros reais.")) return;
   const { error } = await sb.from("webinars").update({ status: "publicado" }).eq("id", W.id);
   if (!error) { toast("Publicado!"); carregarWebinars(W.id); }
 };
 $("btn-arquivar").onclick = async () => {
+  if (ehPagina(W)) { alert("Esta é uma página de inscrição: não pode ser arquivada por aqui."); return; }
   if (!confirm(`Arquivar "${W.name}"?\n\nSai da rotina das folhas (07h), das réguas da Anne, da exportação para o Data Core e da Sala de Controle. Cadastro e sala ficam fora do ar.\n\nLeads, matrículas e o Histórico ficam guardados — dá para desarquivar depois.`)) return;
   const { error } = await sb.from("webinars").update({ status: "arquivado", archived_at: new Date().toISOString() }).eq("id", W.id);
   if (error) { alert("Erro: " + error.message); return; }
@@ -663,6 +693,7 @@ $("btn-desarquivar").onclick = async () => {
   toast("Desarquivado — está pausado"); carregarWebinars(W.id);
 };
 $("btn-pausar").onclick = async () => {
+  if (ehPagina(W)) { alert("Esta é uma página de inscrição: não pode ser pausada por aqui."); return; }
   if (!confirm("Pausar? Páginas deste webinário ficam indisponíveis.")) return;
   const { error } = await sb.from("webinars").update({ status: "pausado" }).eq("id", W.id);
   if (!error) { toast("Pausado"); carregarWebinars(W.id); }
