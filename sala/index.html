@@ -530,12 +530,22 @@
 
   // ---------- chat real (só com token; replay público é somente-leitura) ----------
   let lastId = 0;
+  // 08/12/2026 — as respostas da equipe só são consultadas para quem ESCREVEU no chat (neste aparelho, nas
+  // últimas 3 horas). Antes a sala de todo mundo consultava a cada 12 s, e isso derrubou o servidor em 07/12.
+  const CHAT_K = "sw_chat_" + (token || "");
+  let escreveu = false;
+  try { escreveu = Date.now() - Number(localStorage.getItem(CHAT_K) || 0) < 3 * 3600 * 1000; } catch (e) {}
+  function marcarEscreveu() {
+    escreveu = true;
+    try { localStorage.setItem(CHAT_K, String(Date.now())); } catch (e) {}
+  }
   const inEl = document.getElementById("msg-in");
   async function enviar() {
     const txt = inEl.value.trim();
     if (!txt || !token) return;
     inEl.value = "";
     addMsg("Você", txt, "eu");
+    marcarEscreveu();
     SW.api("/chat", { method: "POST", body: JSON.stringify({ t: token, s: S, message: txt }) }).catch(function () {});
   }
   document.getElementById("msg-btn").addEventListener("click", enviar);
@@ -545,8 +555,9 @@
     document.getElementById("msg-btn").disabled = true;
   } else {
     setInterval(async function () {
+      if (!escreveu) return;
       try {
-        const out = await SW.api("/chat?t=" + token + "&s=" + S + "&after=" + lastId);
+        const out = await SW.api("/chat?v=2&t=" + token + "&s=" + S + "&after=" + lastId);
         (out.messages || []).forEach(function (m) {
           lastId = Math.max(lastId, m.id);
           if (m.sender === "atendente" || m.sender === "sistema") addMsg("Equipe SOU", m.message, "staff");
