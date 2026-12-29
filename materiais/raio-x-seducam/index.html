@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Raio-X SEDUC-AM 2026 — Professores (Banca Cesgranrio)</title>
+  <title>Raio-X do Edital SEDUC-AM: Professor e Pedagogo</title>
   <!-- Prévia do link no WhatsApp/Meta: título + capa (o redirect é via JS, que o crawler não executa) -->
-  <meta property="og:title" content="Raio-X SEDUC-AM 2026 — Professores (Banca Cesgranrio)">
-  <meta property="og:description" content="Os assuntos que merecem sua atenção antes do edital: 2 blocos comuns + 19 trilhas de Professor + DNA Cesgranrio. Material oficial do Sou Concurseiro e Vou Passar.">
-  <meta property="og:image" content="https://fabiomsam-cloud.github.io/sou-webinario-52b91323/materiais/raio-x-seducam-a4d2218d.jpg">
+  <meta property="og:title" content="Raio-X do Edital SEDUC-AM: Professor e Pedagogo">
+  <meta property="og:description" content="Calendário, vagas nos 62 municípios, requisitos, prova por bloco e conteúdo do edital, para Professor e Pedagogo. Material do Sou Concurseiro e Vou Passar.">
+  <meta property="og:image" content="https://fabiomsam-cloud.github.io/sou-webinario-52b91323/materiais/raio-x-edital-seducam-6ac2fdc0.jpg">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://fabiomsam-cloud.github.io/sou-webinario-52b91323/materiais/raio-x-seducam/">
   <style>
@@ -23,11 +23,33 @@
 </head>
 <body>
   <div class="box">
-    <img src="../raio-x-seducam-a4d2218d.jpg" alt="Raio-X SEDUC-AM 2026 — Professores">
-    <h1>Raio-X SEDUC-AM 2026 — Professores</h1>
+    <img src="../raio-x-edital-seducam-6ac2fdc0.jpg" alt="Raio-X do Edital SEDUC-AM: Professor e Pedagogo">
+    <h1>Raio-X do Edital SEDUC-AM: Professor e Pedagogo</h1>
     <p>Seu download vai começar automaticamente. Se não abrir, toque no botão:</p>
-    <a class="btn" href="../raio-x-seducam-a4d2218d.pdf">🎯 ABRIR O MATERIAL</a>
+    <a class="btn" data-arquivo="raiox" href="../raio-x-edital-seducam-6ac2fdc0.pdf">🎯 ABRIR O MATERIAL</a>
   </div>
-  <script>setTimeout(function(){ location.href = "../raio-x-seducam-a4d2218d.pdf"; }, 900);</script>
+  <script>setTimeout(function(){ location.href = "../raio-x-edital-seducam-6ac2fdc0.pdf"; }, 900);</script>
+<script src="../../assets/app.js"></script>
+<script>
+// Registra quem abriu a página e quem tocou no botão (mesmo código das outras páginas de material). Token: link pessoal (?t=)
+// ou o salvo no navegador de quem entrou na sala. Nunca bloqueia a abertura do material.
+(function () {
+  var W = "seducam", qs = new URLSearchParams(location.search);
+  var cru = location.href, dec = cru; try { dec = decodeURIComponent(decodeURIComponent(cru)); } catch (e) {}
+  var m = (cru + " " + dec).match(/([a-f0-9]{32})/); // botão do WhatsApp às vezes mutila a query
+  var t = qs.get("t") || (m && m[1]) || (window.SW && SW.getToken ? SW.getToken(W) : null);
+  function reg(acao, arquivo) {
+    try {
+      fetch(SW.API + "/material", { method: "POST", keepalive: true,
+        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + SW.KEY },
+        body: JSON.stringify({ w: W, t: t, acao: acao, arquivo: arquivo || null, o: qs.get("o") || null }) });
+    } catch (e) {}
+  }
+  reg("abriu");
+  document.querySelectorAll("a[data-arquivo]").forEach(function (a) {
+    a.addEventListener("click", function () { reg("baixou", a.getAttribute("data-arquivo")); });
+  });
+})();
+</script>
 </body>
 </html>
